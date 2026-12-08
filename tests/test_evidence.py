@@ -34,6 +34,14 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(verify(self.vault)["verified"], 2)
         self.assertEqual(verify(self.vault)["custody"]["events"], 2)
 
+    def test_antivirus_blocked_object_reports_failure_without_crashing(self):
+        self.ingest()
+        with patch.object(Path, "read_bytes", side_effect=PermissionError("Antivirus blocked read")):
+            result = verify(self.vault)
+        self.assertEqual(result["verified"], 0)
+        self.assertEqual(result["failed"], ["https://example.org/file.pdf"])
+        self.assertTrue(result["custody"]["valid"])
+
     def test_custody_note_and_verification(self):
         record = self.ingest()
         add_custody_note(self.vault, actor="case-officer", action="REVIEW", note="Reviewed test exhibit",

@@ -169,7 +169,12 @@ def verify(vault: Path) -> dict:
     failed = []
     for row in artifacts:
         obj = vault / "objects" / row["sha256"]
-        if not obj.is_file() or sha256(obj.read_bytes()) != row["sha256"]:
+        try:
+            intact = obj.is_file() and sha256(obj.read_bytes()) == row["sha256"]
+        except OSError:
+            # Antivirus may block access to an indexed test object.
+            intact = False
+        if not intact:
             failed.append(row["source"])
     problems = []
     acquired: set[tuple[str, str]] = set()
