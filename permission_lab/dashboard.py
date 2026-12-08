@@ -3,12 +3,23 @@ from __future__ import annotations
 
 import html
 import json
+import socket
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .evidence import list_artifacts, list_custody, verify
+
+
+class DashboardServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self):
+        # Windows otherwise permits two listeners to share a port silently.
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 CSS = """
 :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b1220;color:#e7edf6}
@@ -66,7 +77,7 @@ def render_dashboard(vault: Path, query: str = "") -> str:
 <div class='card'><div class='label'>Chứng cứ nguyên vẹn</div><div class='metric'>{status['verified']}</div><div class='muted'>Đối chiếu với bản gốc</div></div>
 <div class='card'><div class='label'>Sự kiện bàn giao</div><div class='metric'>{status['custody']['events']}</div><div class='muted'>Nhật ký liên kết SHA-256</div></div>
 <div class='card'><div class='label'>Trạng thái xác minh</div><div class='metric {color}'>{label}</div><div class='muted'>Hash nội dung và chuỗi sự kiện</div></div>
-</div><h2>Kho chứng cứ</h2><form method='get' action='/'><input name='q' maxlength='100' aria-label='Tìm theo tên hoặc nguồn' placeholder='Tìm tài liệu hoặc URL...' value='{_esc(query[:100])}'><button type='submit'>Tìm kiếm</button></form>
+</div><h2>Kho chứng cứ</h2><form method='get' action=''><input name='q' maxlength='100' aria-label='Tìm theo tên hoặc nguồn' placeholder='Tìm tài liệu hoặc URL...' value='{_esc(query[:100])}'><button type='submit'>Tìm kiếm</button></form>
 <div class='panel'><table><thead><tr><th>Phân loại</th><th>Tài liệu / Nguồn</th><th>SHA-256</th><th>Thời điểm (UTC)</th><th>Bộ thu thập</th></tr></thead>
 <tbody>{''.join(bodyrows) if bodyrows else '<tr><td colspan="5" class="muted">Không có tài liệu phù hợp.</td></tr>'}</tbody></table></div>
 <h2>Chuỗi quản lý chứng cứ</h2><div class='panel'><table><thead><tr><th>#</th><th>Hành động</th><th>Người thực hiện</th><th>Thời điểm (UTC)</th><th>Mã sự kiện</th></tr></thead>
@@ -112,7 +123,7 @@ def serve(vault: Path, host: str = "127.0.0.1", port: int = 8765,
           open_browser: bool = False) -> None:
     if host != "127.0.0.1":
         raise ValueError("Dashboard may only bind to 127.0.0.1")
-    server = ThreadingHTTPServer((host, port), make_handler(vault))
+    server = DashboardServer((host, port), make_handler(vault))
     address = f"http://{host}:{server.server_port}"
     print(f"Permission Lab dashboard: {address}", flush=True)
     print("Keep this terminal open while using the dashboard. Press Ctrl+C to stop.", flush=True)

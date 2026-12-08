@@ -86,3 +86,13 @@ CI chạy test trên Python 3.11, 3.12. Test web dùng FakeTransport nên không
 ## Nguyên tắc sử dụng
 
 **Không liên quan tới F88 hoặc tổ chức nào cụ thể.** Dữ liệu giả lập không phản ánh hành vi thực tế. PoC không hỗ trợ cài mã độc, vượt đăng nhập/quyền hạn, lấy tài liệu ẩn hoặc thực hiện điều tra ngầm. Nếu có dữ liệu nội bộ được cấp quyền, hãy dùng kênh bàn giao/bản sao chứng cứ được xác thực thay vì sử dụng crawler công khai.
+
+## Windows với XAMPP
+
+Tại `C:\xampp\htdocs\permission`, nhấp đúp `start_windows.bat`. Python 3.10+ có SQLite và SSL là đủ, không cần cài package ngoài. Giữ cửa sổ chạy để Dashboard tiếp tục phục vụ. Bộ khởi động tự tạo 5 chứng cứ mẫu và SQLite trong `demo_vault/`, đồng thời mở trình duyệt. Chạy lại demo giữ nguyên 5 bản ghi và chuỗi custody hiện có.
+
+Dashboard trực tiếp ở <http://127.0.0.1:8765/>. Có thể truyền tùy chọn, ví dụ `start_windows.bat --port 8766` hoặc `start_windows.bat --no-browser`. Khi đổi cổng, sửa cổng tương ứng trong cấu hình proxy nếu sử dụng XAMPP.
+
+Để truy cập <http://localhost/permission/>, bật `proxy_module` và `proxy_http_module` trong Apache. Include `C:/xampp/htdocs/permission/deploy/apache/permission.conf` bên trong virtual host đang phục vụ localhost, rồi kiểm tra bằng `C:\xampp\apache\bin\httpd.exe -t` và khởi động lại Apache qua XAMPP Control Panel. Sao lưu cấu hình trước khi sửa. File mẫu giới hạn proxy ở `/permission/` và chỉ cho phép truy cập từ máy cục bộ. Các đường dẫn website khác tiếp tục dùng cấu hình hiện tại. Nếu cài ở thư mục khác, sửa đường dẫn Directory trong file cấu hình.
+
+Apache và Dashboard cần chạy đồng thời. Apache không tự khởi động Python. Khi Python dừng, proxy sẽ báo lỗi kết nối. `.htaccess` chặn truy cập trực tiếp vào source và vault qua ánh xạ thư mục Apache, Dashboard chỉ phục vụ HTML và API chỉ đọc.

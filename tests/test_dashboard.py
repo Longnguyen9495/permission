@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from permission_lab.dashboard import make_handler, render_dashboard, serve
+from permission_lab.dashboard import DashboardServer, make_handler, render_dashboard, serve
 from permission_lab.evidence import ingest
 
 
@@ -25,6 +25,8 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("<script>", page)
         self.assertIn("&lt;script&gt;", page)
         self.assertIn("Evidence Dashboard", page)
+        # Search retains the browser path when Apache mounts /permission/.
+        self.assertIn("<form method='get' action=''>", page)
 
     def test_read_only_api_and_security_headers(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.vault))
@@ -48,3 +50,9 @@ class DashboardTests(unittest.TestCase):
     def test_reject_nonlocal_bind(self):
         with self.assertRaises(ValueError):
             serve(self.vault, host="0.0.0.0", port=0)
+
+    def test_second_listener_rejected(self):
+        server = DashboardServer(("127.0.0.1", 0), make_handler(self.vault))
+        self.addCleanup(server.server_close)
+        with self.assertRaises(OSError):
+            DashboardServer(server.server_address, make_handler(self.vault))

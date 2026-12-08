@@ -1,0 +1,2 @@
+# Protect source, Git metadata and vaults when accessed through a filesystem alias.
+Require all denied
