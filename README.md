@@ -1,35 +1,64 @@
-# Permission Lab — synthetic digital evidence PoC
+# Permission Lab — Lab điều tra chứng cứ số
 
-A small **fully offline** testbed demonstrating access-controlled collection, authorized backup recovery, SHA-256 integrity verification and an SQLite evidence index. **No external websites are contacted.** All sample identities and documents are fictional.
+PoC (Python standard library, không cần thư viện ngoài) hỗ trợ **dữ liệu giả lập** và **nội dung được công khai, có liên kết trực tiếp trên website**. Không phải công cụ xâm nhập, không tự động tìm tài liệu mật hay khai thác lỗ hổng.
 
-## Requirements
-Python 3.10+; standard library only.
+## Thành phần
 
-## Run
+- `permission_lab/core.py`: tạo 5 tài liệu giả lập; kiểm tra giới hạn phân quyền điều tra và bản sao lưu mô phỏng.
+- `permission_lab/public_crawler.py`: lấy HTML và tài liệu PDF/Office/CSV/TXT được **liên kết công khai**, HTTPS/443, chỉ cùng hostname, có robots.txt, giới hạn số trang/tài liệu/dung lượng/tốc độ. Không đăng nhập, không quét thư mục, không truy cập private network, không chạy JavaScript.
+- `permission_lab/evidence.py`: lưu byte gốc trong `objects/<sha256>`, SQLite index theo `(URL, sha256)` để giữ phiên bản thay đổi, UTC acquisition, nhật ký custody liên kết hash; tùy chọn HMAC bằng secret lưu ngoài repo.
+- `permission_lab/dashboard.py`: giao diện HTML và API **chỉ đọc** tại `127.0.0.1`, có danh sách, tìm kiếm, lịch sử và trạng thái xác minh.
+- `tests/`: unit/integration tests chạy offline, fake transport (không gọi website thực).
+
+## Chạy thử toàn bộ trên máy cục bộ
+
+Yêu cầu Python 3.10+.
 
 ```bash
-python -m permission_lab.cli generate /tmp/permission-fixture
-python -m permission_lab.cli collect /tmp/permission-fixture /tmp/permission-public --role public
-python -m permission_lab.cli verify /tmp/permission-public
-python -m permission_lab.cli collect /tmp/permission-fixture /tmp/permission-investigator --role investigator --include-backup
-python -m permission_lab.cli verify /tmp/permission-investigator
+python -m permission_lab.cli generate fixture
+python -m permission_lab.cli collect fixture vault --role public
+python -m permission_lab.cli collect fixture vault --role investigator --include-backup
+python -m permission_lab.cli verify vault
+python -m permission_lab.cli dashboard vault --port 8765
+```
+
+Mở **http://127.0.0.1:8765** trên chính máy đang chạy. Không đưa dashboard này trực tiếp lên Internet vì chưa có đăng nhập và RBAC cho người dùng thật.
+
+## Thu thập nguồn web công khai
+
+Chỉ thực hiện khi bạn có căn cứ được phép khảo sát nguồn đó, tuân thủ quy định và điều khoản sử dụng:
+
+```bash
+python -m permission_lab.cli crawl https://example.org/ vault --actor "case-001" --max-pages 5 --max-documents 10 --delay 1
+python -m permission_lab.cli verify vault
+```
+
+Đầu vào là **URL trang công khai**, không có tài khoản/mật khẩu. `robots.txt` lỗi (khác 200 hoặc 404) => dừng. Redirect sang hostname khác => chặn. Trình crawler bỏ qua URL `/admin`, `/login`, `/internal`, `/private`, `/api` và các đường dẫn tương tự. Không tự đoán tên file, không brute-force thư mục, không thử XSS/SQLi, không lấy dữ liệu sau xác thực. Chính sách chỉ cho HTTPS/443 tới public DNS + IP, và nối socket tới IP đã kiểm chứng nhằm giảm nguy cơ SSRF/rebinding. Có giới hạn 12 trang, 25 tài liệu, 3 MiB/tài liệu, 20 MiB tổng, tối thiểu 1 giây giữa các lần gọi.
+
+Nếu website chuyển từ `example.org` sang `www.example.org`, hãy dùng hostname đích đúng làm URL đầu vào thay vì tự động bỏ giới hạn cùng hostname.
+
+## Chuỗi quản lý chứng cứ (chain of custody)
+
+Khi nhập một tài liệu, hệ thống ghi `source`, `sha256`, `actor`, UTC, MIME, classification và một sự kiện `ACQUIRE`. Mọi lần xem xét/bàn giao có thể ghi nhận bằng:
+
+```bash
+python -m permission_lab.cli custody-note vault --actor "investigator-01" --action REVIEW --note "Đối chiếu điều khoản công khai"
+python -m permission_lab.cli custody-note vault --actor "investigator-01" --action HANDOFF --note "Chuyển bộ chứng cứ cho bộ phận pháp chế"
+python -m permission_lab.cli verify vault
+```
+
+Các sự kiện liên kết SHA-256 theo thứ tự; `verify` phát hiện sửa byte chứng cứ và nhiều kiểu sửa nhật ký. Để tăng khả năng phát hiện chỉnh sửa, có thể thiết lập **secret riêng** trong biến môi trường `PERMISSION_LAB_AUDIT_KEY` trước khi thu thập và luôn cung cấp lại cùng secret lúc xác minh. Không commit key vào GitHub. Nếu secret mất, sự kiện có chữ ký HMAC sẽ không còn xác minh được.
+
+**Giới hạn pháp chứng:** Hash chain và HMAC không tự chứng minh nguồn gốc pháp lý; không bảo vệ khỏi xóa toàn bộ vault, thay thế snapshot hoặc cắt phần đuôi nhật ký khi không có checkpoint độc lập. Muốn vận hành thực tế cần storage bất biến/WORM, cơ chế ký và timestamp tin cậy bên ngoài, phân quyền, kiểm soát operator, quy định bảo quản, giám sát log và quy trình tố tụng được pháp chế phê duyệt.
+
+## Kiểm thử
+
+```bash
 python -m unittest discover -s tests -v
 ```
 
-## Test matrix
+CI chạy test trên Python 3.11, 3.12. Test web dùng FakeTransport nên không có request ra website ngoài. Đầu ra thực nghiệm trong thư mục `vault/` không được commit.
 
-| Role | Public | Restricted | Synthetic deleted backup |
-|---|---|---|---|
-| public | Allowed | Denied | Denied |
-| investigator | Allowed | Allowed | Denied unless `--include-backup` |
-| investigator + authorized backup | Allowed | Allowed | Allowed |
+## Nguyên tắc sử dụng
 
-The collector reads local fixture paths from the manifest; checks source SHA-256; stores content-addressed bytes in `objects/`; records an acquisition timestamp in `evidence.sqlite`; and writes `collection-report.json`. Verification checks for changed or missing objects.
-
-## Scope and limitations
-
-- This is a demonstration, **not a production forensic acquisition system** and not an allegation against a company.
-- No malware, password bypass, exploitation, credential harvesting, remote crawler or hidden-file extraction.
-- Role and backup flags simulate permissions; they do not provide authentication.
-- Production requires authenticated operators, signed chain-of-custody, trusted time, immutable storage, auditable authorization, retention policy and legal review.
-- The tool has **no URL input** and cannot be pointed at f88.vn or any third-party website.
+**Không liên quan tới F88 hoặc tổ chức nào cụ thể.** Dữ liệu giả lập không phản ánh hành vi thực tế. PoC không hỗ trợ cài mã độc, vượt đăng nhập/quyền hạn, lấy tài liệu ẩn hoặc thực hiện điều tra ngầm. Nếu có dữ liệu nội bộ được cấp quyền, hãy dùng kênh bàn giao/bản sao chứng cứ được xác thực thay vì sử dụng crawler công khai.

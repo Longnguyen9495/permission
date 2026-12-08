@@ -4,3 +4,7 @@ __pycache__/
 .venv/
 fixture/
 vault/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

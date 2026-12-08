@@ -1,1 +1,1 @@
-"""Offline, synthetic digital evidence collection lab."""
+"""Permission Lab: scoped, evidence-preserving public-source investigation PoC."""
