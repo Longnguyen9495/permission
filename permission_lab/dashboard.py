@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import json
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -107,12 +108,17 @@ def make_handler(vault: Path):
     return DashboardHandler
 
 
-def serve(vault: Path, host: str = "127.0.0.1", port: int = 8765) -> None:
+def serve(vault: Path, host: str = "127.0.0.1", port: int = 8765,
+          open_browser: bool = False) -> None:
     if host != "127.0.0.1":
         raise ValueError("Dashboard may only bind to 127.0.0.1")
     server = ThreadingHTTPServer((host, port), make_handler(vault))
-    print(f"Permission Lab dashboard: http://{host}:{server.server_port}")
+    address = f"http://{host}:{server.server_port}"
+    print(f"Permission Lab dashboard: {address}", flush=True)
+    print("Keep this terminal open while using the dashboard. Press Ctrl+C to stop.", flush=True)
     try:
+        if open_browser:
+            webbrowser.open(address)
         server.serve_forever()
     except KeyboardInterrupt:
         pass

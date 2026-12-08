@@ -8,6 +8,14 @@ from .evidence import add_custody_note, verify
 from .public_crawler import crawl
 
 
+def prepare_demo(fixture: Path, vault: Path) -> int:
+    """Populate a dedicated sample vault without touching user evidence."""
+    if not (fixture / "manifest.json").is_file():
+        generate(fixture)
+    items = collect(fixture, vault, {"investigator"}, include_backup=True)
+    return len(items)
+
+
 def main():
     p = argparse.ArgumentParser(description="Permission Lab: scoped public evidence and synthetic forensic fixtures")
     sub = p.add_subparsers(dest="command", required=True)
@@ -29,6 +37,11 @@ def main():
     d = sub.add_parser("dashboard", help="Read-only, localhost-only evidence dashboard")
     d.add_argument("vault", type=Path)
     d.add_argument("--port", type=int, default=8765)
+    demo = sub.add_parser("demo", help="One-command local dashboard with synthetic example evidence")
+    demo.add_argument("--port", type=int, default=8765)
+    demo.add_argument("--no-browser", action="store_true")
+    demo.add_argument("--fixture", type=Path, default=Path("demo_fixture"))
+    demo.add_argument("--vault", type=Path, default=Path("demo_vault"))
     n = sub.add_parser("custody-note", help="Append an evidence review/handoff event")
     n.add_argument("vault", type=Path)
     n.add_argument("--actor", required=True)
@@ -51,6 +64,16 @@ def main():
                           "skipped": len(report["skipped"]), "errors": report["errors"]}, indent=2))
     elif args.command == "dashboard":
         serve(args.vault, port=args.port)
+    elif args.command == "demo":
+        count = prepare_demo(args.fixture, args.vault)
+        print(f"Demo evidence ready: {count} sample files. Vault: {args.vault}", flush=True)
+        try:
+            serve(args.vault, port=args.port, open_browser=not args.no_browser)
+        except OSError as exc:
+            raise SystemExit(
+                f"Cannot start dashboard on 127.0.0.1:{args.port}: {exc}. "
+                "Close any other process using this port or retry with --port 8766."
+            ) from exc
     elif args.command == "custody-note":
         print(json.dumps(add_custody_note(args.vault, actor=args.actor, action=args.action,
                                           note=args.note, digest=args.sha256), indent=2))

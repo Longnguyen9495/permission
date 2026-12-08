@@ -8,3 +8,5 @@ vault/
 *.sqlite-journal
 *.sqlite-wal
 *.sqlite-shm
+demo_fixture/
+demo_vault/

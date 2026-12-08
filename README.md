@@ -24,6 +24,30 @@ python -m permission_lab.cli dashboard vault --port 8765
 
 Mở **http://127.0.0.1:8765** trên chính máy đang chạy. Không đưa dashboard này trực tiếp lên Internet vì chưa có đăng nhập và RBAC cho người dùng thật.
 
+## Quick start on Windows (one click)
+
+1. Clone/download this repository and extract it locally (for example, `C:\permission`).
+2. Double-click `start_windows.bat` **inside the extracted project folder**.
+3. The script checks Python 3.10+, creates **synthetic demo records** in `demo_fixture/` and `demo_vault/`, starts an HTTP server **on your own Windows machine** and opens the browser at `http://127.0.0.1:8765`.
+4. **Keep the terminal window open** while browsing; close it or press Ctrl+C to stop the server.
+
+Alternative in PowerShell from the repository root:
+
+```powershell
+py -m permission_lab.cli demo
+```
+
+Or, if the Python launcher `py` is unavailable:
+
+```powershell
+python -m permission_lab.cli demo
+```
+
+If port 8765 is already occupied, run `py -m permission_lab.cli demo --port 8766` and use the URL printed in PowerShell.
+If the browser displays `ERR_CONNECTION_REFUSED`, check that the Python command is **still running on the same machine as the browser**. GitHub does not host a localhost web service; the dashboard must be started locally. The server prints its URL only after binding successfully. If a command fails, copy the full terminal error.
+
+The quick-start sample has **no external connections, real personal data or hidden documents**. The existing advanced commands below remain available.
+
 ## Thu thập nguồn web công khai
 
 Chỉ thực hiện khi bạn có căn cứ được phép khảo sát nguồn đó, tuân thủ quy định và điều khoản sử dụng:
