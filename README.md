@@ -96,3 +96,15 @@ Dashboard trực tiếp ở <http://127.0.0.1:8765/>. Có thể truyền tùy ch
 Để truy cập <http://localhost/permission/>, bật `proxy_module` và `proxy_http_module` trong Apache. Include `C:/xampp/htdocs/permission/deploy/apache/permission.conf` bên trong virtual host đang phục vụ localhost, rồi kiểm tra bằng `C:\xampp\apache\bin\httpd.exe -t` và khởi động lại Apache qua XAMPP Control Panel. Sao lưu cấu hình trước khi sửa. File mẫu giới hạn proxy ở `/permission/` và chỉ cho phép truy cập từ máy cục bộ. Các đường dẫn website khác tiếp tục dùng cấu hình hiện tại. Nếu cài ở thư mục khác, sửa đường dẫn Directory trong file cấu hình.
 
 Apache và Dashboard cần chạy đồng thời. Apache không tự khởi động Python. Khi Python dừng, proxy sẽ báo lỗi kết nối. `.htaccess` chặn truy cập trực tiếp vào source và vault qua ánh xạ thư mục Apache, Dashboard chỉ phục vụ HTML và API chỉ đọc.
+
+## Tự khởi động khi đăng nhập Windows
+
+Chạy một lần từ thư mục dự án bằng PowerShell
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install_autostart.ps1
+```
+
+Trình cài tạo shortcut `Permission Lab Dashboard.lnk` trong thư mục Startup của tài khoản hiện tại, sử dụng đường dẫn tuyệt đối tới `pythonw.exe` và thư mục dự án. Mỗi lần đăng nhập Windows, Dashboard tự chạy ẩn tại cổng 8765, khởi tạo demo nếu cần và ghi log vào `%LOCALAPPDATA%\PermissionLab\dashboard.log`. Mở <http://localhost/permission/> khi Apache đang chạy.
+
+Để bỏ tự khởi động, mở `shell:startup` trong hộp thoại Run và xóa shortcut `Permission Lab Dashboard`. Sau khi di chuyển dự án hoặc thay Python, chạy lại trình cài. Có thể chạy `start_background.py --port 8766` để kiểm tra trên cổng riêng. Nếu cổng đã có dịch vụ, tiến trình mới ghi lỗi vào log rồi thoát.
